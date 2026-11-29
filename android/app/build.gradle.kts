@@ -1,4 +1,7 @@
 import java.io.FileInputStream
+import java.net.URI
+import java.security.MessageDigest
+import java.util.HexFormat
 import java.util.Properties
 
 plugins {
@@ -75,6 +78,41 @@ tasks.configureEach {
 
 flutter {
     source = "../.."
+}
+
+abstract class DownloadGeoipCn : DefaultTask() {
+    @get:Input
+    abstract val downloadUrl: Property<String>
+
+    @get:Input
+    abstract val expectedSha256: Property<String>
+
+    @get:OutputDirectory
+    abstract val assetsDirectory: DirectoryProperty
+
+    @TaskAction
+    fun download() {
+        val content = URI(downloadUrl.get()).toURL().openConnection().apply {
+            connectTimeout = 10_000
+            readTimeout = 30_000
+        }.getInputStream().use { it.readBytes() }
+        val sha256 = HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(content))
+        check(sha256 == expectedSha256.get()) {
+            "geoip-cn SHA-256 mismatch: expected ${expectedSha256.get()}, got $sha256"
+        }
+        val asset = assetsDirectory.file("bundled-rule-sets/geoip-cn.srs").get().asFile
+        asset.parentFile.mkdirs()
+        asset.writeBytes(content)
+    }
+}
+
+androidComponents.onVariants { variant ->
+    val variantName = variant.name.replaceFirstChar { it.uppercaseChar() }
+    val downloadGeoipCn = tasks.register<DownloadGeoipCn>("download${variantName}GeoipCn") {
+        downloadUrl.set("https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/12f5451acf88c4b7e49ec0cca0b20f9cde36bfa7/geo/geoip/cn.srs")
+        expectedSha256.set("1e376a84f9c85f8900838aa408d954009d21fd4822a0a43900931b79a0261be1")
+    }
+    variant.sources.assets?.addGeneratedSourceDirectory(downloadGeoipCn, DownloadGeoipCn::assetsDirectory)
 }
 
 val libboxDirectory = layout.buildDirectory.dir("libbox")

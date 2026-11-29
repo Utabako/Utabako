@@ -17,6 +17,9 @@ void main() {
     yield LicenseEntryWithLineBreaks([
       'Android dependencies',
     ], await rootBundle.loadString('licenses/android.txt'));
+    yield LicenseEntryWithLineBreaks([
+      'geoip-cn',
+    ], await rootBundle.loadString('licenses/geoip-cn.txt'));
   });
   runApp(
     ChangeNotifierProvider(
