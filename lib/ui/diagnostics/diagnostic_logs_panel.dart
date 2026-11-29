@@ -115,27 +115,32 @@ class _DiagnosticLogsPanelState extends State<DiagnosticLogsPanel> {
     }
   }
 
+  Color _severityColor(DiagnosticLogLevel level, NexColors colors) =>
+      switch (level) {
+        DiagnosticLogLevel.trace || DiagnosticLogLevel.debug => colors.muted,
+        DiagnosticLogLevel.info => colors.down,
+        DiagnosticLogLevel.warn => colors.warn,
+        DiagnosticLogLevel.error ||
+        DiagnosticLogLevel.fatal ||
+        DiagnosticLogLevel.panic => colors.bad,
+      };
+
   Widget _logRow(
     DiagnosticLog log,
     NexColors colors, {
     required bool wide,
-    required bool alternate,
+    required bool showDivider,
     required List<DiagnosticLog> nearby,
   }) {
     final expanded = nearby.isNotEmpty;
-    final severity = switch (log.level) {
-      DiagnosticLogLevel.trace || DiagnosticLogLevel.debug => colors.muted,
-      DiagnosticLogLevel.info => colors.down,
-      DiagnosticLogLevel.warn => colors.warn,
-      DiagnosticLogLevel.error ||
-      DiagnosticLogLevel.fatal ||
-      DiagnosticLogLevel.panic => colors.bad,
-    };
+    final severity = _severityColor(log.level, colors);
+    final isError = log.level.index >= DiagnosticLogLevel.error.index;
     final time = Text(
       log.timeLabel,
       style: TextStyle(
-        color: colors.muted,
-        fontSize: 12,
+        color: colors.faint,
+        fontSize: 11.5,
+        fontFamily: 'monospace',
         fontFeatures: const [FontFeature.tabularFigures()],
       ),
     );
@@ -143,71 +148,116 @@ class _DiagnosticLogsPanelState extends State<DiagnosticLogsPanel> {
       log.level.name.toUpperCase(),
       color: severity,
     );
-    final source = Text(
-      log.source,
-      style: TextStyle(color: colors.muted, fontSize: 12),
-      maxLines: 1,
-      overflow: TextOverflow.ellipsis,
+    final source = log.source.isEmpty
+        ? null
+        : Text(
+            log.source,
+            style: TextStyle(
+              color: colors.muted,
+              fontSize: 11.5,
+              fontWeight: FontWeight.w500,
+            ),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+          );
+    final message = Text(
+      log.message,
+      style: const TextStyle(fontSize: 13, height: 1.4),
     );
-    final message = Text(log.message, style: const TextStyle(fontSize: 13));
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        if (showDivider)
+          Divider(
+            height: 1,
+            indent: wide ? 14 : 16,
+            endIndent: wide ? 14 : 16,
+            color: colors.border.withValues(alpha: .6),
+          ),
         Material(
           color: expanded
               ? colors.accentSoft
-              : log.level.index >= DiagnosticLogLevel.error.index
-              ? colors.bad.withValues(alpha: .07)
-              : alternate
-              ? colors.background.withValues(alpha: .32)
+              : isError
+              ? colors.badSoft
               : Colors.transparent,
           child: InkWell(
             onTap: () => _toggleContext(log),
             child: Padding(
-              padding: EdgeInsets.fromLTRB(wide ? 12 : 10, 3, 4, 3),
+              padding: EdgeInsets.fromLTRB(
+                wide ? 14 : 16,
+                wide ? 8 : 10,
+                8,
+                wide ? 8 : 10,
+              ),
               child: Row(
+                crossAxisAlignment: wide
+                    ? CrossAxisAlignment.center
+                    : CrossAxisAlignment.start,
                 children: [
                   if (wide) ...[
-                    SizedBox(width: 76, child: time),
+                    SizedBox(width: 78, child: time),
                     SizedBox(
-                      width: 68,
+                      width: 72,
                       child: Align(
                         alignment: Alignment.centerLeft,
                         child: level,
                       ),
                     ),
-                    SizedBox(width: 112, child: source),
+                    SizedBox(
+                      width: 124,
+                      child: source ?? const SizedBox.shrink(),
+                    ),
                     Expanded(child: message),
                   ] else
                     Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Wrap(
-                            spacing: 8,
-                            runSpacing: 3,
-                            crossAxisAlignment: WrapCrossAlignment.center,
-                            children: [time, level, source],
+                          Row(
+                            children: [
+                              level,
+                              const SizedBox(width: 8),
+                              time,
+                              if (source != null) ...[
+                                const SizedBox(width: 8),
+                                Expanded(child: source),
+                              ],
+                            ],
                           ),
-                          const SizedBox(height: 2),
+                          const SizedBox(height: 6),
                           message,
                         ],
                       ),
                     ),
-                  const SizedBox(width: 6),
-                  Tooltip(
-                    message: expanded ? '收起前后文' : '查看前后文',
-                    child: Icon(
-                      expanded ? Icons.expand_less : Icons.expand_more,
-                      color: colors.muted,
-                      size: 16,
-                    ),
-                  ),
-                  IconButton(
-                    visualDensity: VisualDensity.compact,
-                    tooltip: '复制此行',
-                    onPressed: () => _copy(log.line),
-                    icon: const Icon(Icons.content_copy, size: 15),
+                  const SizedBox(width: 4),
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Tooltip(
+                        message: expanded ? '收起前后文' : '查看前后文',
+                        child: Padding(
+                          padding: const EdgeInsets.all(4),
+                          child: Icon(
+                            expanded
+                                ? Icons.expand_less_rounded
+                                : Icons.expand_more_rounded,
+                            color: colors.faint,
+                            size: 18,
+                          ),
+                        ),
+                      ),
+                      IconButton(
+                        visualDensity: VisualDensity.compact,
+                        tooltip: '复制此行',
+                        onPressed: () => _copy(log.line),
+                        icon: Icon(
+                          Icons.content_copy_rounded,
+                          size: 15,
+                          color: colors.muted,
+                        ),
+                      ),
+                    ],
                   ),
                 ],
               ),
@@ -224,25 +274,32 @@ class _DiagnosticLogsPanelState extends State<DiagnosticLogsPanel> {
     List<DiagnosticLog> nearby,
     NexColors colors,
   ) {
+    final scheme = Theme.of(context).colorScheme;
     return Padding(
       key: _contextKey,
-      padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
+      padding: const EdgeInsets.fromLTRB(14, 0, 14, 12),
       child: DecoratedBox(
         decoration: BoxDecoration(
           color: colors.background,
-          border: Border(left: BorderSide(color: colors.down, width: 2)),
+          borderRadius: BorderRadius.circular(14),
         ),
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(10, 0, 8, 8),
+          padding: const EdgeInsets.fromLTRB(12, 6, 8, 10),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Row(
                 children: [
+                  Icon(Icons.subject_rounded, size: 14, color: colors.muted),
+                  const SizedBox(width: 6),
                   Expanded(
                     child: Text(
                       '前后文 · 不受筛选限制',
-                      style: TextStyle(color: colors.muted, fontSize: 12),
+                      style: TextStyle(
+                        color: colors.muted,
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w500,
+                      ),
                     ),
                   ),
                   IconButton(
@@ -250,25 +307,44 @@ class _DiagnosticLogsPanelState extends State<DiagnosticLogsPanel> {
                     tooltip: '复制前后文',
                     onPressed: () =>
                         _copy(nearby.map((log) => log.line).join('\n')),
-                    icon: const Icon(Icons.copy_all_outlined, size: 16),
+                    icon: Icon(
+                      Icons.copy_all_rounded,
+                      size: 16,
+                      color: colors.muted,
+                    ),
                   ),
                 ],
               ),
+              const SizedBox(height: 2),
               SelectionArea(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     for (final log in nearby)
-                      Padding(
-                        padding: const EdgeInsets.symmetric(vertical: 2),
+                      Container(
+                        margin: const EdgeInsets.symmetric(vertical: 1.5),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 8,
+                          vertical: 4,
+                        ),
+                        decoration: log == selected
+                            ? BoxDecoration(
+                                color: colors.accentSoft,
+                                borderRadius: BorderRadius.circular(8),
+                              )
+                            : null,
                         child: Text(
                           log.line,
                           style: TextStyle(
-                            fontSize: 12,
-                            color: log == selected ? colors.down : colors.muted,
+                            fontSize: 11.5,
+                            fontFamily: 'monospace',
+                            height: 1.35,
+                            color: log == selected
+                                ? scheme.primary
+                                : colors.muted,
                             fontWeight: log == selected
                                 ? FontWeight.w600
-                                : null,
+                                : FontWeight.w400,
                           ),
                         ),
                       ),
@@ -290,7 +366,8 @@ class _DiagnosticLogsPanelState extends State<DiagnosticLogsPanel> {
     final filters = _filters;
     final logs = widget.logs;
     final sources = {
-      for (final log in logs) log.source,
+      for (final log in logs)
+        if (log.source.isNotEmpty) log.source,
       ?filters.source,
     }.toList()..sort();
     final visible = logs.where((log) {
@@ -307,6 +384,7 @@ class _DiagnosticLogsPanelState extends State<DiagnosticLogsPanel> {
             math.min(logs.length, contextIndex + 3),
           );
     final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
     final colors = NexColors.of(context);
     final headingStyle = TextStyle(
       color: colors.muted,
@@ -314,171 +392,189 @@ class _DiagnosticLogsPanelState extends State<DiagnosticLogsPanel> {
       fontWeight: FontWeight.w600,
     );
 
-    Widget filter<T>({
-      required String label,
-      required T? value,
-      required List<DropdownMenuItem<T>> options,
-      required ValueChanged<T?> onChanged,
-    }) {
-      return Container(
-        height: 40,
-        padding: const EdgeInsets.symmetric(horizontal: 10),
-        decoration: BoxDecoration(
-          color: colors.surface2,
-          border: Border.all(color: colors.border),
-          borderRadius: BorderRadius.circular(8),
-        ),
-        child: DropdownButtonHideUnderline(
-          child: DropdownButton<T>(
-            value: value,
-            hint: Text(label),
-            style: theme.textTheme.bodySmall,
-            isExpanded: true,
-            isDense: true,
-            items: [
-              DropdownMenuItem<T>(child: Text(label)),
-              ...options,
-            ],
-            onChanged: onChanged,
+    final search = DiagnosticSearchField(
+      controller: _keyword,
+      hintText: '搜索日志关键词',
+      clearTooltip: '清除搜索',
+    );
+
+    final copyButton = Tooltip(
+      message: '复制筛选结果',
+      child: Material(
+        color: scheme.surface,
+        shape: const CircleBorder(),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: visible.isEmpty
+              ? null
+              : () => _copy(visible.map((log) => log.line).join('\n')),
+          child: SizedBox(
+            width: 42,
+            height: 42,
+            child: Icon(
+              Icons.copy_all_rounded,
+              size: 19,
+              color: visible.isEmpty ? colors.faint : colors.muted,
+            ),
           ),
         ),
-      );
-    }
-
-    final search = TextField(
-      controller: _keyword,
-      decoration: InputDecoration(
-        hintText: '搜索日志关键词',
-        prefixIcon: const Icon(Icons.search, size: 18),
-        prefixIconConstraints: const BoxConstraints(
-          minWidth: 36,
-          minHeight: 36,
-        ),
-        suffixIcon: _keyword.text.isEmpty
-            ? null
-            : IconButton(
-                onPressed: _keyword.clear,
-                tooltip: '清除搜索',
-                visualDensity: VisualDensity.compact,
-                icon: const Icon(Icons.clear, size: 18),
-              ),
-        suffixIconConstraints: const BoxConstraints(
-          minWidth: 36,
-          minHeight: 36,
-        ),
-        contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
-        isDense: true,
       ),
-      style: theme.textTheme.bodyMedium,
     );
-    final levelFilter = filter<DiagnosticLogLevel>(
-      label: '全部级别',
-      value: filters.level,
-      options: [
+
+    final followPill = DiagnosticPill(
+      label: _following ? '暂停跟随' : '回到实时',
+      selected: true,
+      leading: Icon(
+        _following ? Icons.pause_rounded : Icons.vertical_align_bottom_rounded,
+        size: 15,
+        color: _following ? colors.good : colors.warn,
+      ),
+      foregroundColor: _following ? colors.good : colors.warn,
+      backgroundColor: _following
+          ? colors.goodSoft
+          : colors.warn.withValues(alpha: .14),
+      onTap: _toggleFollowing,
+    );
+
+    final levelColor = filters.level == null
+        ? null
+        : _severityColor(filters.level!, colors);
+    final levelFilter = PopupMenuButton<({DiagnosticLogLevel? value})>(
+      tooltip: '筛选日志级别',
+      initialValue: (value: filters.level),
+      position: PopupMenuPosition.under,
+      onSelected: (selection) =>
+          _updateFilters(() => filters.level = selection.value),
+      itemBuilder: (context) => [
+        CheckedPopupMenuItem(
+          value: (value: null),
+          checked: filters.level == null,
+          child: const Text('全部级别'),
+        ),
         for (final level in DiagnosticLogLevel.values)
-          DropdownMenuItem(value: level, child: Text(level.name.toUpperCase())),
+          CheckedPopupMenuItem(
+            value: (value: level),
+            checked: filters.level == level,
+            child: Text(level.name.toUpperCase()),
+          ),
       ],
-      onChanged: (level) => _updateFilters(() => filters.level = level),
+      child: DiagnosticPill(
+        label: filters.level?.name.toUpperCase() ?? '全部级别',
+        selected: filters.level != null,
+        foregroundColor: levelColor,
+        backgroundColor: levelColor?.withValues(alpha: .12),
+        trailing: Icon(
+          Icons.expand_more_rounded,
+          size: 16,
+          color: levelColor ?? colors.muted,
+        ),
+      ),
     );
-    final sourceFilter = filter<String>(
-      label: '全部来源',
-      value: filters.source,
-      options: [
+
+    final sourceFilter = PopupMenuButton<({String? value})>(
+      tooltip: '筛选日志来源',
+      initialValue: (value: filters.source),
+      position: PopupMenuPosition.under,
+      onSelected: (selection) =>
+          _updateFilters(() => filters.source = selection.value),
+      itemBuilder: (context) => [
+        CheckedPopupMenuItem(
+          value: (value: null),
+          checked: filters.source == null,
+          child: const Text('全部来源'),
+        ),
         for (final source in sources)
-          DropdownMenuItem(
-            value: source,
+          CheckedPopupMenuItem(
+            value: (value: source),
+            checked: filters.source == source,
             child: Text(source, overflow: TextOverflow.ellipsis),
           ),
       ],
-      onChanged: (source) => _updateFilters(() => filters.source = source),
+      child: DiagnosticPill(
+        label: filters.source ?? '全部来源',
+        selected: filters.source != null,
+        trailing: Icon(
+          Icons.expand_more_rounded,
+          size: 16,
+          color: filters.source != null ? scheme.primary : colors.muted,
+        ),
+      ),
     );
 
     return LayoutBuilder(
       builder: (context, constraints) {
         final wide = constraints.maxWidth >= 740;
-        final horizontalPadding = wide ? 24.0 : 12.0;
+        final horizontalPadding = wide ? 20.0 : 16.0;
         return Padding(
           padding: EdgeInsets.fromLTRB(
             horizontalPadding,
-            wide ? 16 : 8,
+            6,
             horizontalPadding,
-            10,
+            16,
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Row(
-                mainAxisAlignment: MainAxisAlignment.end,
-                children: [
-                  OutlinedButton.icon(
-                    onPressed: _toggleFollowing,
-                    icon: Icon(
-                      _following ? Icons.pause : Icons.vertical_align_bottom,
-                      size: 17,
+              if (connectionQuery.isNotEmpty) ...[
+                DecoratedBox(
+                  decoration: BoxDecoration(
+                    color: colors.accentSoft,
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 14,
+                      vertical: 9,
                     ),
-                    label: Text(_following ? '暂停跟随' : '回到实时'),
+                    child: Row(
+                      children: [
+                        Icon(
+                          Icons.filter_alt_rounded,
+                          size: 15,
+                          color: scheme.primary,
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            '按目标搜索：$connectionQuery',
+                            style: TextStyle(
+                              color: scheme.primary,
+                              fontSize: 12.5,
+                              fontWeight: FontWeight.w600,
+                            ),
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
-                  const SizedBox(width: 4),
-                  IconButton(
-                    visualDensity: VisualDensity.compact,
-                    onPressed: visible.isEmpty
-                        ? null
-                        : () =>
-                              _copy(visible.map((log) => log.line).join('\n')),
-                    tooltip: '复制筛选结果',
-                    icon: const Icon(Icons.copy_all_outlined, size: 19),
-                  ),
+                ),
+                const SizedBox(height: 10),
+              ],
+              Row(
+                children: [
+                  Expanded(child: search),
+                  const SizedBox(width: 8),
+                  copyButton,
                 ],
               ),
-              if (connectionQuery.isNotEmpty)
-                Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 6),
-                  child: Text(
-                    '按目标搜索：$connectionQuery',
-                    style: theme.textTheme.bodySmall?.copyWith(
-                      color: colors.down,
-                    ),
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                )
-              else
-                const SizedBox(height: 4),
-              if (wide)
-                Row(
+              const SizedBox(height: 10),
+              SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                child: Row(
                   children: [
-                    Flexible(
-                      child: ConstrainedBox(
-                        constraints: const BoxConstraints(maxWidth: 440),
-                        child: search,
-                      ),
-                    ),
+                    followPill,
                     const SizedBox(width: 8),
-                    SizedBox(width: 118, child: levelFilter),
+                    levelFilter,
                     const SizedBox(width: 8),
-                    SizedBox(width: 164, child: sourceFilter),
-                  ],
-                )
-              else ...[
-                search,
-                const SizedBox(height: 6),
-                Row(
-                  children: [
-                    Expanded(child: levelFilter),
-                    const SizedBox(width: 8),
-                    Expanded(child: sourceFilter),
+                    sourceFilter,
                   ],
                 ),
-              ],
-              const SizedBox(height: 8),
+              ),
+              const SizedBox(height: 10),
               Expanded(
-                child: Material(
-                  color: theme.colorScheme.surface,
-                  shape: RoundedRectangleBorder(
-                    side: BorderSide(color: colors.border),
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  clipBehavior: Clip.antiAlias,
+                child: Card(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
@@ -486,14 +582,14 @@ class _DiagnosticLogsPanelState extends State<DiagnosticLogsPanel> {
                         ColoredBox(
                           color: colors.surface2,
                           child: Padding(
-                            padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
+                            padding: const EdgeInsets.fromLTRB(14, 10, 14, 10),
                             child: DefaultTextStyle(
                               style: headingStyle,
                               child: const Row(
                                 children: [
-                                  SizedBox(width: 76, child: Text('时间')),
-                                  SizedBox(width: 68, child: Text('级别')),
-                                  SizedBox(width: 112, child: Text('来源')),
+                                  SizedBox(width: 78, child: Text('时间')),
+                                  SizedBox(width: 72, child: Text('级别')),
+                                  SizedBox(width: 124, child: Text('来源')),
                                   Expanded(child: Text('事件')),
                                 ],
                               ),
@@ -502,7 +598,10 @@ class _DiagnosticLogsPanelState extends State<DiagnosticLogsPanel> {
                         ),
                       Expanded(
                         child: visible.isEmpty
-                            ? const Center(child: Text('没有匹配的日志'))
+                            ? const DiagnosticEmptyState(
+                                icon: Icons.article_outlined,
+                                message: '没有匹配的日志',
+                              )
                             : NotificationListener<ScrollMetricsNotification>(
                                 // A lazy list may refine its extent after a jump.
                                 onNotification: (event) {
@@ -531,7 +630,7 @@ class _DiagnosticLogsPanelState extends State<DiagnosticLogsPanel> {
                                             log,
                                             colors,
                                             wide: wide,
-                                            alternate: index.isOdd,
+                                            showDivider: index > 0,
                                             nearby: log == _contextLog
                                                 ? nearby
                                                 : const [],
@@ -541,18 +640,27 @@ class _DiagnosticLogsPanelState extends State<DiagnosticLogsPanel> {
                                     ),
                               ),
                       ),
-                      const Divider(height: 1),
+                      Divider(
+                        height: 1,
+                        color: colors.border.withValues(alpha: .7),
+                      ),
                       Padding(
                         padding: const EdgeInsets.symmetric(
-                          horizontal: 10,
-                          vertical: 6,
+                          horizontal: 16,
+                          vertical: 9,
                         ),
                         child: Row(
                           children: [
                             Expanded(
                               child: Text(
                                 '${visible.length} / ${logs.length} 条',
-                                style: theme.textTheme.bodySmall,
+                                style: TextStyle(
+                                  color: colors.muted,
+                                  fontSize: 12,
+                                  fontFeatures: const [
+                                    FontFeature.tabularFigures(),
+                                  ],
+                                ),
                               ),
                             ),
                             Icon(
@@ -564,8 +672,9 @@ class _DiagnosticLogsPanelState extends State<DiagnosticLogsPanel> {
                             Flexible(
                               child: Text(
                                 _following ? '实时跟随' : '已暂停跟随 · 继续接收',
-                                style: theme.textTheme.bodySmall?.copyWith(
+                                style: TextStyle(
                                   color: colors.muted,
+                                  fontSize: 12,
                                 ),
                                 overflow: TextOverflow.ellipsis,
                               ),

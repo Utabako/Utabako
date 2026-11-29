@@ -7,6 +7,7 @@ import 'package:provider/provider.dart';
 import '../../core/model/diagnostics.dart';
 import '../../core/service/vpn_service.dart';
 import '../log/log_page.dart';
+import '../theme/app_theme.dart';
 import 'connections_panel.dart';
 import 'diagnostic_logs_panel.dart';
 
@@ -120,18 +121,28 @@ class _DiagnosticsPageState extends State<DiagnosticsPage>
     final error = _readError ?? _snapshot.error;
     final ready = running && _snapshot.connectionsReady;
     final status = error ?? (running && !ready ? '正在读取内核连接…' : null);
+    final colors = NexColors.of(context);
+    final isError = error != null;
     return Scaffold(
       appBar: AppBar(
         title: Text(showLogs ? '日志' : '连接'),
         actions: [
           if (showLogs)
             PopupMenuButton<void>(
+              tooltip: '更多操作',
+              icon: const Icon(Icons.more_horiz_rounded),
               itemBuilder: (_) => [
                 PopupMenuItem(
                   onTap: () => Navigator.of(context).push<void>(
                     MaterialPageRoute(builder: (_) => const LogPage()),
                   ),
-                  child: const Text('查看和导出原始日志'),
+                  child: const Row(
+                    children: [
+                      Icon(Icons.description_outlined, size: 18),
+                      SizedBox(width: 10),
+                      Text('查看和导出原始日志'),
+                    ],
+                  ),
                 ),
               ],
             ),
@@ -143,10 +154,50 @@ class _DiagnosticsPageState extends State<DiagnosticsPage>
           children: [
             if (status != null)
               Padding(
-                padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
-                child: Text(
-                  status,
-                  style: Theme.of(context).textTheme.bodySmall,
+                padding: const EdgeInsets.fromLTRB(16, 4, 16, 6),
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    color: isError ? colors.badSoft : colors.accentSoft,
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 14,
+                      vertical: 10,
+                    ),
+                    child: Row(
+                      children: [
+                        if (isError)
+                          Icon(
+                            Icons.error_outline_rounded,
+                            size: 16,
+                            color: colors.bad,
+                          )
+                        else
+                          SizedBox(
+                            width: 14,
+                            height: 14,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2,
+                              color: Theme.of(context).colorScheme.primary,
+                            ),
+                          ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Text(
+                            status,
+                            style: TextStyle(
+                              fontSize: 12.5,
+                              fontWeight: FontWeight.w500,
+                              color: isError
+                                  ? colors.bad
+                                  : Theme.of(context).colorScheme.primary,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
                 ),
               ),
             Expanded(
