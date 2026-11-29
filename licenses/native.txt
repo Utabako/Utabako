@@ -5,8 +5,8 @@ Original license files and source comments follow; paths are relative to each co
 
 ================================================================================
 Component: github.com/sagernet/sing-box
-Version: a1cc31e127d2e76d33aca781409694089c83ebf4
-h1: h1:Oi/c7zuX9i8TES8bqsxWJQ0NdLGj2I0C1tE2PwSTmAo=
+Version: 92c3c73f61bc4790d4792d2facec7a06a5cad2df
+h1: h1:3ox3UpZTPvdLhz2pMnVa2thTNYqrgXnoV1IyP/yOaAg=
 
 --- LICENSE ---
 Copyright (C) 2022 by nekohasekai <contact-sagernet@sekai.icu>
