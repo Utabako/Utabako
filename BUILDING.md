@@ -16,6 +16,8 @@ fvm flutter build apk --debug --target-platform android-arm64 --no-pub
 
 构建产物为 `build/app/outputs/flutter-apk/app-debug.apk`。
 
+Android 打包时，Gradle 会下载固定版本的 `geoip-cn`、校验 SHA-256 并将规则打进 APK。首次构建需要访问 GitHub Raw，后续构建会复用未变化的生成文件。更新规则版本时，同步修改 [Gradle 下载参数](android/app/build.gradle.kts)和[数据来源说明](licenses/geoip-cn.txt)。
+
 ## Android 发布
 
 在仓库的 GitHub Actions Secrets 中配置用于正式发布的签名密钥：

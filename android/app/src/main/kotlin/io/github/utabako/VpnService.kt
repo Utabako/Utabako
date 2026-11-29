@@ -253,7 +253,7 @@ class VpnService : AndroidVpnService(), PlatformInterface, CommandServerHandler 
             attempt.server = server
             server.start()
             attempt.options.disableIPv6 = disableIpv6
-            server.startOrReloadService(config, attempt.options)
+            server.startOrReloadService(LibboxRuntime.withBundledGeoipCn(config), attempt.options)
 
             synchronized(commandClientLock) {
                 if (attempt.cancelled || generation != runGeneration) return

@@ -45,8 +45,12 @@ ZeroTier 网络详情可从首页进入，查看地址、路由和对等节点�
 
 如果配置的规则通过 ZeroTier 下载，首次连接可能会显示「等待 ZeroTier 授权」。点「查看节点 ID」并在控制器授权，应用会继续加载规则。
 
+匹配 MetaCubeX `cn.srs` 的远程规则可用内置 `geoip-cn` 完成导入和首次加载；后台仍按原配置更新。
+
 ## 许可与致谢
 
 Utabako 以 [GPL-3.0-or-later](LICENSE) 开源。
 
 原生内核 [Utabako Core](https://github.com/Utabako/utabako-core) 基于 [sing-box](https://github.com/SagerNet/sing-box) 修改，并集成 [ZeroTier](https://github.com/zerotier/ZeroTierOne)。界面使用 [Flutter](https://github.com/flutter/flutter) 构建。第三方版权与许可原文保留在 [licenses/](licenses/) 中，应用内可查看开源许可。
+
+内置 `geoip-cn` 的来源与许可见 [第三方数据说明](licenses/geoip-cn.txt)。

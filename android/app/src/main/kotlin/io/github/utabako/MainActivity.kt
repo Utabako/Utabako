@@ -113,7 +113,9 @@ class MainActivity : FlutterActivity() {
                     val name = call.argument<String>("name") ?: "Unnamed"
                     val url = call.argument<String>("url")
                     runIo(result) {
-                        val preparedConfig = Libbox.prepareRuleSets(config).value
+                        LibboxRuntime.ensureInitialized(this)
+                        val seededConfig = LibboxRuntime.withBundledGeoipCn(config)
+                        val preparedConfig = Libbox.prepareRuleSets(seededConfig).value
                         profileStore.save(id, name, preparedConfig, url)
                     }
                 }
