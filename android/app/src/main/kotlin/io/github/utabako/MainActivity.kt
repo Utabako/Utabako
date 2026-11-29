@@ -142,7 +142,18 @@ class MainActivity : FlutterActivity() {
                     }
                 }
                 "readLog" -> runIo(result, operation = ::readLogTail)
+                "queryDiagnostics" -> runIo(result, operation = VpnService.diagnostics::snapshot)
+                "closeConnection" -> runIo(result) {
+                    val id = requireNotNull(call.argument<String>("id"))
+                    val client = VpnService.commandClient
+                    check(VpnService.isRunning && client != null) { "内核诊断未连接" }
+                    client.closeConnection(id)
+                    null
+                }
                 "clearLog" -> runIo(result) {
+                    val client = VpnService.commandClient
+                    if (VpnService.isRunning && client != null) client.clearLogs()
+                    else VpnService.diagnostics.clearLogs()
                     val logFile = File(filesDir, "sing-box/box.log")
                     if (logFile.exists()) logFile.writeText("")
                     null

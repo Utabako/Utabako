@@ -24,6 +24,7 @@ void main() {
   late bool disableIpv6;
   String? disableIpv6SaveError;
   Completer<void>? initialized;
+  Map<String, Object?>? diagnostics;
 
   setUp(() {
     initialized = null;
@@ -38,6 +39,7 @@ void main() {
     pendingSave = null;
     disableIpv6 = false;
     disableIpv6SaveError = null;
+    diagnostics = null;
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(channel, (call) async {
           calls.add(call);
@@ -93,6 +95,14 @@ void main() {
             'queryTrafficStats' => '[]',
             'getStartedAt' => null,
             'zerotierStatus' => zeroTierJson,
+            'queryDiagnostics' =>
+              diagnostics ??
+                  const {
+                    'connectionsReady': false,
+                    'active': [],
+                    'closed': [],
+                    'logs': [],
+                  },
             'readLog' => '',
             'getInstalledApps' =>
               '[{"packageName":"app.one","label":"App One"}]',
@@ -145,7 +155,10 @@ void main() {
     await tester.pumpWidget(
       ChangeNotifierProvider.value(
         value: vpn,
-        child: const MaterialApp(home: MorePage(active: true)),
+        child: MaterialApp(
+          theme: AppTheme.light(),
+          home: const MorePage(active: true),
+        ),
       ),
     );
     await tester.pumpAndSettle();
@@ -161,6 +174,7 @@ void main() {
       '分应用代理',
       '禁用 IPv6',
       '日志',
+      '连接',
       '主题模式',
       '开机自启',
     ]) {
@@ -345,6 +359,118 @@ void main() {
     },
   );
 
+  testWidgets('More opens separate connections and logs pages', (tester) async {
+    final vpn = await pumpMore(tester);
+    await tester.tap(find.text('连接'));
+    await tester.pumpAndSettle();
+    expect(find.widgetWithText(AppBar, '连接'), findsOneWidget);
+    expect(find.byType(TabBar), findsNothing);
+    expect(find.text('暂无连接'), findsOneWidget);
+    expect(find.textContaining('连接 VPN 后'), findsNothing);
+
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('日志'));
+    await tester.pumpAndSettle();
+    expect(find.widgetWithText(AppBar, '日志'), findsOneWidget);
+    expect(find.byType(TabBar), findsNothing);
+    expect(find.text('暂停跟随'), findsOneWidget);
+    await tester.pumpWidget(const SizedBox.shrink());
+    vpn.dispose();
+  });
+
+  testWidgets('diagnostics waits for the core to confirm a connection closed', (
+    tester,
+  ) async {
+    await tester.binding.setSurfaceSize(const Size(400, 800));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    final startedAt = DateTime.fromMillisecondsSinceEpoch(1760000000000);
+    final row = <String, Object?>{
+      'id': 'ad682ead-14e6-4a7c-9436-1003d73a9cb1',
+      'host': 'fixture.test',
+      'destination': '192.0.2.8:80',
+      'source': '172.19.0.1:43210',
+      'rule': 'domain=fixture.test',
+      'outbound': 'fixture-direct',
+      'chain': ['fixture-direct'],
+      'protocol': 'http',
+      'inbound': 'tun-in',
+      'process': 'com.example.browser',
+      'startedAt': startedAt.millisecondsSinceEpoch,
+      'closedAt': null,
+      'uploadRate': 100,
+      'downloadRate': 2048,
+      'uploadBytes': 128,
+      'downloadBytes': 4294967300,
+    };
+    diagnostics = {
+      'connectionsReady': true,
+      'active': [row],
+      'closed': [],
+      'logs': [
+        {
+          'id': 1,
+          'time': startedAt.millisecondsSinceEpoch,
+          'level': 4,
+          'message':
+              '\x1b[36mINFO\x1b[0m[0062] '
+              '[\x1b[38;5;227m249\x1b[0m 1ms] '
+              'outbound/direct[fixture-direct]: fixture.test 请求',
+        },
+      ],
+    };
+    final vpn = await pumpMore(tester);
+    await sendNativeState('started');
+    await tester.pump();
+    await tester.ensureVisible(find.text('连接'));
+    await tester.tap(find.text('连接'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('fixture.test').first);
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('断开此连接'));
+    await tester.pumpAndSettle();
+    final close = calls.singleWhere((call) => call.method == 'closeConnection');
+    expect(close.arguments, {'id': row['id']});
+    expect(find.text('断开此连接'), findsOneWidget);
+
+    diagnostics!['active'] = [];
+    diagnostics!['closed'] = [
+      {
+        ...row,
+        'closedAt': startedAt
+            .add(const Duration(seconds: 5))
+            .millisecondsSinceEpoch,
+        'uploadRate': 0,
+        'downloadRate': 0,
+      },
+    ];
+    await tester.pump(const Duration(seconds: 1));
+    await tester.pumpAndSettle();
+    expect(find.text('已关闭'), findsOneWidget);
+    expect(find.text('断开此连接'), findsNothing);
+
+    await tester.tap(find.text('查找相关日志'));
+    await tester.pumpAndSettle();
+    expect(find.widgetWithText(AppBar, '日志'), findsOneWidget);
+    expect(find.text('[249 1ms] fixture.test 请求'), findsOneWidget);
+    expect(find.text('outbound/direct[fixture-direct]'), findsOneWidget);
+    expect(find.text('INFO'), findsWidgets);
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    expect(find.text('已关闭'), findsOneWidget);
+
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(find.text('连接详情'), findsNothing);
+    expect(find.text('进行中'), findsOneWidget);
+    await tester.tap(find.text('最近关闭'));
+    await tester.pumpAndSettle();
+    expect(find.text('fixture.test'), findsOneWidget);
+    await tester.pumpWidget(const SizedBox.shrink());
+    vpn.dispose();
+  });
+
   testWidgets('theme sheet persists selected theme mode', (tester) async {
     final vpn = VpnService();
     await tester.pumpWidget(
@@ -353,6 +479,8 @@ void main() {
         child: const MaterialApp(home: MorePage(active: true)),
       ),
     );
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(find.text('主题模式'), 180);
     await tester.pumpAndSettle();
     await tester.tap(find.text('主题模式'));
     await tester.pumpAndSettle();
