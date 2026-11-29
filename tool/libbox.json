@@ -1,9 +1,9 @@
 {
   "repository": "https://github.com/Utabako/utabako-core.git",
-  "commit": "a1cc31e127d2e76d33aca781409694089c83ebf4",
-  "version": "1.14.4-a1cc31e12",
+  "commit": "92c3c73f61bc4790d4792d2facec7a06a5cad2df",
+  "version": "1.14.4-92c3c73f6",
   "upstream_commit": "b61ad737e801cfedfbed89e78f3b8ac8a9189515",
-  "source_h1": "h1:Oi/c7zuX9i8TES8bqsxWJQ0NdLGj2I0C1tE2PwSTmAo=",
+  "source_h1": "h1:3ox3UpZTPvdLhz2pMnVa2thTNYqrgXnoV1IyP/yOaAg=",
   "go_zt_commit": "01b5bf689bb82a0843a3fe687f7491adb0fac9e3",
   "go_version": "go1.25.8",
   "gomobile_version": "v0.1.12",
