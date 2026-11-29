@@ -2,7 +2,7 @@ name: utabako
 description: "Android sing-box 与 ZeroTier 客户端"
 publish_to: 'none'
 
-version: 0.1.0+1
+version: 0.1.1+2
 
 environment:
   sdk: ^3.11.4
