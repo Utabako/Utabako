@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../core/service/vpn_service.dart';
-import '../log/log_page.dart';
+import '../diagnostics/diagnostics_page.dart';
 import '../settings/per_app_proxy_page.dart';
 import '../widgets/zerotier_status.dart';
 import 'zerotier_page.dart';
@@ -97,12 +97,25 @@ class MorePage extends StatelessWidget {
             title: '诊断',
             children: [
               _MoreTile(
+                icon: Icons.swap_horiz,
+                title: '连接',
+                subtitle: '查看实时连接、流量和匹配规则',
+                onTap: () => Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (_) => const DiagnosticsPage.connections(),
+                  ),
+                ),
+              ),
+              _MoreTile(
                 icon: Icons.article_outlined,
                 title: '日志',
                 subtitle: '查看运行日志并导出',
                 onTap: () => Navigator.push(
                   context,
-                  MaterialPageRoute(builder: (_) => const LogPage()),
+                  MaterialPageRoute(
+                    builder: (_) => const DiagnosticsPage.logs(),
+                  ),
                 ),
               ),
             ],

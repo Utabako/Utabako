@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import '../../core/service/vpn_service.dart';
 
@@ -94,7 +95,15 @@ class _LogPageState extends State<LogPage> {
       ),
     );
     if (confirmed != true) return;
-    await vpn.clearLog();
+    try {
+      await vpn.clearLog();
+    } on PlatformException catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('清除日志失败：${error.message ?? error.code}')),
+      );
+      return;
+    }
     if (!mounted) return;
     setState(() => _logContent = '');
   }

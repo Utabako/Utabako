@@ -4,6 +4,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'dart:io';
 
+import '../model/diagnostics.dart';
+
 enum VpnState { stopped, starting, started, stopping, error }
 
 enum VpnStartupStage { waitingForZeroTierAuthorization, loadingRuleSets }
@@ -522,6 +524,18 @@ class VpnService extends ChangeNotifier {
     }
   }
 
+  Future<DiagnosticSnapshot> readDiagnostics(
+    List<DiagnosticLog> previousLogs,
+  ) async {
+    final data = await _channel.invokeMapMethod<Object?, Object?>(
+      'queryDiagnostics',
+    );
+    return DiagnosticSnapshot.fromChannel(data!, previousLogs);
+  }
+
+  Future<void> closeConnection(String id) =>
+      _channel.invokeMethod<void>('closeConnection', {'id': id});
+
   Future<String> readLog() async {
     try {
       return await _channel.invokeMethod<String>('readLog') ?? '';
@@ -530,11 +544,7 @@ class VpnService extends ChangeNotifier {
     }
   }
 
-  Future<void> clearLog() async {
-    try {
-      await _channel.invokeMethod('clearLog');
-    } on PlatformException catch (_) {}
-  }
+  Future<void> clearLog() => _channel.invokeMethod<void>('clearLog');
 
   Future<String?> exportLog() async {
     try {

@@ -91,6 +91,8 @@ class VpnService : AndroidVpnService(), PlatformInterface, CommandServerHandler 
         var trafficHistory: List<TrafficSample> = emptyList()
             private set
 
+        internal val diagnostics = VpnDiagnostics()
+
         fun start(context: android.content.Context, config: String) {
             require(config.isNotBlank()) { "VPN config is required" }
             val appContext = context.applicationContext
@@ -239,6 +241,8 @@ class VpnService : AndroidVpnService(), PlatformInterface, CommandServerHandler 
             val generation = synchronized(commandClientLock) {
                 if (attempt.cancelled) return
                 trafficHistory = emptyList()
+                diagnostics.resetConnections()
+                diagnostics.clearLogs()
                 publishState(LifecycleState.STARTING)
                 ++runGeneration
             }
@@ -287,6 +291,8 @@ class VpnService : AndroidVpnService(), PlatformInterface, CommandServerHandler 
                 val options = CommandClientOptions().apply {
                     addCommand(Libbox.CommandGroup)
                     addCommand(Libbox.CommandStatus)
+                    addCommand(Libbox.CommandConnections)
+                    addCommand(Libbox.CommandLog)
                     setStatusInterval(1_000_000_000L)
                 }
                 client = Libbox.newCommandClient(ClientHandler(generation), options)
@@ -306,7 +312,10 @@ class VpnService : AndroidVpnService(), PlatformInterface, CommandServerHandler 
             } catch (error: Exception) {
                 Log.w(TAG, "CommandClient connect failed: ${error.message}")
                 synchronized(commandClientLock) {
-                    if (commandClient === client) commandClient = null
+                    if (isGenerationActive(generation) && commandClient === client) {
+                        commandClient = null
+                        diagnostics.resetConnections(error.message ?: "内核诊断连接失败")
+                    }
                 }
             }
         }, "UtabakoCommandClient").start()
@@ -324,11 +333,19 @@ class VpnService : AndroidVpnService(), PlatformInterface, CommandServerHandler 
 
         override fun disconnected(message: String) {
             Log.d(TAG, "CommandClient disconnected: $message")
-            synchronized(commandClientLock) {
-                if (generation != runGeneration) return
+            val disconnected = synchronized(commandClientLock) {
+                if (!isGenerationActive(generation)) return
+                val current = commandClient ?: return
                 commandClient = null
                 cachedGroups = emptyList()
                 trafficHistory = emptyList()
+                diagnostics.resetConnections(message)
+                current
+            }
+            try {
+                disconnected.disconnect()
+            } catch (error: Exception) {
+                Log.w(TAG, "CommandClient disconnect failed", error)
             }
         }
 
@@ -356,7 +373,9 @@ class VpnService : AndroidVpnService(), PlatformInterface, CommandServerHandler 
                     )
                 )
             }
-            cachedGroups = groups
+            synchronized(commandClientLock) {
+                if (isGenerationActive(generation) && commandClient != null) cachedGroups = groups
+            }
         }
 
         override fun writeStatus(status: StatusMessage) {
@@ -376,12 +395,26 @@ class VpnService : AndroidVpnService(), PlatformInterface, CommandServerHandler 
             }
         }
 
-        override fun writeLogs(logs: LogIterator) {}
+        override fun writeLogs(logs: LogIterator) {
+            synchronized(commandClientLock) {
+                if (isGenerationActive(generation) && commandClient != null) diagnostics.appendLogs(logs)
+            }
+        }
         override fun writeOutbounds(outbounds: OutboundGroupItemIterator) {}
-        override fun writeConnectionEvents(events: ConnectionEvents) {}
+        override fun writeConnectionEvents(events: ConnectionEvents) {
+            synchronized(commandClientLock) {
+                if (isGenerationActive(generation) && commandClient != null) {
+                    diagnostics.updateConnections(events)
+                }
+            }
+        }
         override fun initializeClashMode(modes: StringIterator, current: String) {}
         override fun updateClashMode(mode: String) {}
-        override fun clearLogs() {}
+        override fun clearLogs() {
+            synchronized(commandClientLock) {
+                if (isGenerationActive(generation) && commandClient != null) diagnostics.clearLogs()
+            }
+        }
         override fun setDefaultLogLevel(level: Int) {}
     }
 
@@ -406,6 +439,7 @@ class VpnService : AndroidVpnService(), PlatformInterface, CommandServerHandler 
         val client = synchronized(commandClientLock) {
             cachedGroups = emptyList()
             trafficHistory = emptyList()
+            diagnostics.resetConnections()
             commandClient.also { commandClient = null }
         }
         try {

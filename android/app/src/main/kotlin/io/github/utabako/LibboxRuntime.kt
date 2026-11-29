@@ -36,6 +36,7 @@ internal object LibboxRuntime {
                 basePath = appContext.filesDir.absolutePath
                 workingPath = workingDirectory.absolutePath
                 tempPath = appContext.cacheDir.absolutePath
+                logMaxLines = DIAGNOSTIC_LOG_LIMIT.toLong()
             }
             Libbox.setup(options)
             initialized = true
